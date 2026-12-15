@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UK snow outlook — ECMWF IFS &amp; AIFS ensembles</title>
+<style>
+  :root { --ink:#1d2433; --muted:#5b6478; --rule:#dfe4ee; --accent:#45206f; --blue:#2f5fa7; --violet:#7a64b5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Calibri, sans-serif; color:var(--ink); background:#fff; line-height:1.5; }
+  header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 32px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0; }
+  .headline { font-size: 1.15rem; font-weight: 600; margin: 24px 0 8px; padding-left: 12px; border-left: 4px solid var(--accent); }
+  h2 { font-size: 1.15rem; margin: 40px 0 6px; }
+  .note { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+  .toggle { display:inline-flex; border:1px solid var(--rule); border-radius:8px; overflow:hidden; margin: 8px 0 14px; }
+  .toggle button { font: inherit; border:0; background:#fff; padding:6px 14px; cursor:pointer; color:var(--muted); }
+  .toggle button[aria-pressed="true"] { background: var(--accent); color:#fff; }
+  .metric { margin-left: 12px; font: inherit; padding: 5px 8px; border:1px solid var(--rule); border-radius:8px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 600; color: var(--muted); white-space: nowrap; }
+  td.place { text-align:left; font-weight:600; white-space:nowrap; }
+  td.cell { min-width: 46px; }
+  figure { margin: 0 0 8px; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--rule); }
+  .official { display:flex; gap: 12px; align-items:center; margin: 8px 0; flex-wrap: wrap; }
+  .official input { width: min(420px, 100%); }
+  footer { color: var(--muted); font-size: .85rem; border-top:1px solid var(--rule); margin-top: 48px; padding-top: 16px; padding-bottom: 40px; }
+  ul.caveats { padding-left: 18px; color: var(--muted); font-size: .92rem; }
+  .legend { display:flex; gap:0; align-items:center; font-size:.8rem; color:var(--muted); margin: 6px 0 0; }
+  .legend span { display:inline-block; width:34px; height:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UK snow outlook</h1>
+  <p class="sub">ECMWF ensembles: IFS ENS (physics, 50 members) and AIFS ENS (machine learning, 50 members) · run {{RUN}}</p>
+  <p class="headline" id="headline"></p>
+</header>
+<main>
+  <h2>Chance of snow by place and day</h2>
+  <p class="note">Each day is the 24 hours ending at the run's base hour (UTC). Nearest 0.25° gridpoint (~25 km). Aviemore stands in for the Highlands.</p>
+  <div>
+    <div class="toggle" role="group" aria-label="Model">
+      <button data-model="combined" aria-pressed="true">Combined</button>
+      <button data-model="ifs" aria-pressed="false">IFS ENS</button>
+      <button data-model="aifs-ens" aria-pressed="false">AIFS ENS</button>
+    </div>
+    <select class="metric" id="metric" aria-label="Measure">
+      <option value="p_snow_1cm">≥1 cm fresh snow (%)</option>
+      <option value="p_snow_5cm">≥5 cm fresh snow (%)</option>
+      <option value="p_lying">Lying snow (%)</option>
+      <option value="t2m_median_C">Median temperature at window end (°C)</option>
+    </select>
+  </div>
+  <div class="scroll"><table id="grid"></table></div>
+  <div class="legend" id="legend"></div>
+
+  <h2>Where the risk is</h2>
+  <p class="note">Chance of at least 1 cm of fresh snow on one or more days in the window.</p>
+  <figure><img src="img/uk_map.png" alt="Maps of the UK showing the chance of at least 1 cm of snow on at least one day, for IFS ENS, AIFS ENS and both combined"></figure>
+
+  <h2>How the risk changes through the period</h2>
+  <figure><img src="img/uk_daily.png" alt="Line chart of the ensemble-mean share of UK land with at least 1 cm of fresh snow per day, by model"></figure>
+
+  <h2>Model comparison at a glance</h2>
+  <figure><img src="img/city_probabilities.png" alt="Grids of daily snow probabilities for each place, for IFS ENS, AIFS ENS and combined"></figure>
+
+  <section id="official-section">
+    <h2>Official ECMWF chart: probability of snowfall</h2>
+    <p class="note">ECMWF's own IFS ENS product: probability of ≥1 mm water equivalent of snowfall in the previous 6 hours.</p>
+    <div class="official"><input type="range" id="ostep" min="0" value="0" aria-label="Valid time"><span id="olabel"></span></div>
+    <figure><img id="oimg" alt="Official ECMWF ensemble snowfall probability chart for north-west Europe"></figure>
+  </section>
+
+  <h2>How to read this</h2>
+  <ul class="caveats">
+    <li>1 mm of water equivalent is roughly 1 cm of fresh snow; real depth varies with temperature and density.</li>
+    <li>Lying snow is not measured the same way: IFS uses snow depth (≥1 mm water equivalent), AIFS uses snow-cover fraction (≥50%).</li>
+    <li>Gridpoints smooth out hills, coasts and showers, so local risk on high ground is usually higher than shown.</li>
+    <li>"Combined" pools all 100 members with equal weight. It is a simple blend, not a calibrated forecast.</li>
+    <li>For warnings, use the Met Office. These are model probabilities, not official forecasts.</li>
+  </ul>
+</main>
+<footer>
+  Data: © {{YEAR}} ECMWF, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Probabilities derived from IFS ENS and AIFS ENS open data (nearest gridpoint, daily differences of accumulated snowfall). Not an official ECMWF product, except the chart labelled as official. Built {{BUILT}}.
+</footer>
+<script>
+const DATA = /*{{DATA}}*/null;
+const OFFICIAL = /*{{OFFICIAL}}*/[];
+const LEVELS = [0,5,10,20,30,50,70,90,101];
+const COLS = ["#ffffff","#e3eaf6","#c3d1ec","#9fb1dd","#8a8ccb","#7a64b5","#62409a","#45206f"];
+let model = "combined", metric = "p_snow_1cm";
+const days = DATA.window_end_times_utc.map(t => {
+  const d = new Date(t);
+  return d.toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", timeZone:"UTC"});
+});
+if (!DATA.points[Object.keys(DATA.points)[0]].combined) { model = "ifs"; }
+function colour(v) {
+  if (metric === "t2m_median_C") {
+    const t = Math.max(-6, Math.min(10, v)); const f = (10 - t) / 16;  // colder -> darker
+    return COLS[Math.min(7, Math.floor(f * 8))];
+  }
+  for (let i = 0; i < 8; i++) if (v < LEVELS[i+1]) return COLS[i];
+  return COLS[7];
+}
+function render() {
+  const tbl = document.getElementById("grid");
+  let h = "<thead><tr><th></th>" + days.map(d => `<th>${d}</th>`).join("") + "</tr></thead><tbody>";
+  for (const [place, m] of Object.entries(DATA.points)) {
+    const row = m[model][metric];
+    h += `<tr><td class="place">${place}</td>` + row.map(v => {
+      const bg = colour(v), dark = ["#7a64b5","#62409a","#45206f"].includes(bg);
+      const txt = metric === "t2m_median_C" ? v.toFixed(1) : (v ? v : "·");
+      return `<td class="cell" style="background:${bg};color:${dark ? "#fff" : "#1d2433"}">${txt}</td>`;
+    }).join("") + "</tr>";
+  }
+  tbl.innerHTML = h + "</tbody>";
+  document.getElementById("legend").innerHTML = metric === "t2m_median_C"
+    ? "Darker = colder"
+    : COLS.map((c,i) => `<span style="background:${c};border:1px solid #dfe4ee" title="${LEVELS[i]}–${Math.min(100, LEVELS[i+1])}%"></span>`).join("") + "&nbsp; 0 → 100%";
+}
+function headline() {
+  const pts = DATA.points, k = pts[Object.keys(pts)[0]].combined ? "combined" : Object.keys(pts[Object.keys(pts)[0]])[0];
+  const lowland = ["London","Reading","Exeter","Cardiff","Birmingham"].filter(p => pts[p]);
+  const lowMax = Math.max(0, ...lowland.map(p => Math.max(...pts[p][k].p_snow_1cm)));
+  let best = null;
+  for (const [p, m] of Object.entries(pts)) { const v = Math.max(...m[k].p_snow_1cm); if (!best || v > best[1]) best = [p, v]; }
+  const low = lowMax < 10 ? "Low snow risk for lowland southern Britain" : lowMax < 30 ? "Some snow risk for lowland southern Britain" : "Significant snow risk for lowland southern Britain";
+  document.getElementById("headline").textContent =
+    `${low} (daily chance up to ${lowMax}%). Highest daily chance: ${best[0]}, ${best[1]}% (${k === "combined" ? "both ensembles combined" : k}).`;
+}
+document.querySelectorAll(".toggle button").forEach(b => b.addEventListener("click", () => {
+  model = b.dataset.model;
+  document.querySelectorAll(".toggle button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+}));
+document.getElementById("metric").addEventListener("change", e => { metric = e.target.value; render(); });
+if (OFFICIAL.length) {
+  const s = document.getElementById("ostep"); s.max = OFFICIAL.length - 1;
+  const show = i => { document.getElementById("oimg").src = OFFICIAL[i].src; document.getElementById("olabel").textContent = "Valid " + OFFICIAL[i].valid; };
+  s.addEventListener("input", e => show(+e.target.value)); show(0);
+} else { document.getElementById("official-section").hidden = true; }
+headline(); render();
+</script>
+</body>
+</html>

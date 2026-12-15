@@ -1,0 +1,61 @@
+name: Build and deploy snow outlook
+
+on:
+  schedule:
+    # After the 00 UTC and 12 UTC ensemble runs are fully published (~8-9 h after base time)
+    - cron: "17 10 * * *"
+    - cron: "17 22 * * *"
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "Run YYYYMMDDHH (00 or 12); blank = latest"
+        required: false
+      from:
+        description: "First day YYYY-MM-DD (blank = run + 1 day)"
+        required: false
+      to:
+        description: "Last day YYYY-MM-DD (blank = run + 15 days)"
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: ".claude/skills/uk-snow-risk/scripts/analyse.py"
+      - name: Build site
+        run: |
+          ARGS=""
+          [ -n "${{ inputs.run }}" ] && ARGS="$ARGS --run ${{ inputs.run }}"
+          [ -n "${{ inputs.from }}" ] && ARGS="$ARGS --from ${{ inputs.from }}"
+          [ -n "${{ inputs.to }}" ] && ARGS="$ARGS --to ${{ inputs.to }}"
+          python3 site/build.py $ARGS
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
