@@ -63,7 +63,9 @@ Keep the attribution line the script prints with each image.
   kg m⁻² (= mm). analyse.py converts from the GRIB `units` key; never hard-code ×1000. The
   first attempt without this made AIFS look ~10× snowier.
 - `sf` is accumulated from step 0 in both models, so 24-h differences between daily steps give
-  exact daily snowfall. Each "day" is the 24 h ending at the run hour (12 UTC for a 12z run).
+  exact daily snowfall. For a 00z run each "day" is a calendar day (00–24 UTC) and is labelled by that day; for a 12z run
+  each period is 12–12 UTC and is labelled as a span ("24–25 Dec"). Never label a period by its end
+  time: the column for 00 UTC 24 Dec → 00 UTC 25 Dec is Christmas Eve, not Christmas Day.
 - 1 mm w.e. ≈ 1 cm of fresh snow (density varies 0.5–2 cm per mm).
 - Lying snow is not like-for-like: IFS `sd` ≥ 1 mm w.e. vs AIFS `fscov` (snow-cover fraction)
   ≥ 0.5. AIFS tends to show more lying snow on high ground; say so rather than pooling blindly.

@@ -60,7 +60,10 @@ def main():
                     "--base-time", base.strftime("%Y-%m-%dT%H:00:00Z"), "--step", str(step),
                     "--projection", "opencharts_north_west_europe", "-o", os.path.join(a.out, "img", fn)],
                    timeout=180)
-                official.append({"step": step, "valid": (base + dt.timedelta(hours=step)).strftime("%a %d %b %H UTC"),
+                end = base + dt.timedelta(hours=step); start = end - dt.timedelta(hours=6)
+                # Chart shows the 6 h ending at `end`; label the hours it covers, on the day they fall in
+                span = f"{start:%H}:00–{'24' if end.hour == 0 else f'{end:%H}'}:00 UTC {start:%a %d %b}"
+                official.append({"step": step, "valid": span,
                                  "src": f"img/{fn}"})
             except Exception as e:  # charts are a bonus; never fail the build for them
                 print(f"official chart step {step} failed: {e}", file=sys.stderr)

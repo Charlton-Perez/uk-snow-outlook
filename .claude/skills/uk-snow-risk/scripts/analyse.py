@@ -7,7 +7,8 @@
   uv run analyse.py --outdir snow_run                 # after fetch.py
   uv run analyse.py --outdir snow_run --points "Reading:51.45:-0.97;Aviemore:57.2:-3.8"
 
-Daily windows run step-to-step (24 h, ending at the run's base hour, e.g. 12 UTC).
+Daily windows run step-to-step (24 h between run-hour steps). 00 UTC runs give calendar days
+(00-24 UTC), labelled by that day; 12 UTC runs give 12-12 UTC periods, labelled as a span (24–25 Dec).
   fresh snow  : 24-h snowfall >= 1 mm water equivalent (~1 cm of snow); also >= 5 mm (~5 cm)
   lying snow  : IFS sd >= 1 mm w.e. (~1 cm);  AIFS fscov (snow cover fraction) >= 0.5
   combined    : both ensembles pooled (100 members, equal weight)
@@ -110,10 +111,22 @@ def main():
     if len(models) > 1:
         per["combined"] = {k: np.concatenate([per[m][k] for m in models]) for k in ("snow", "lying", "t2")}
     keys = list(per)
+    starts = [base + dt.timedelta(hours=s) for s in steps[:-1]]
     ends = [base + dt.timedelta(hours=s) for s in steps[1:]]
-    days = [e.strftime("%a %d %b") for e in ends]
+    # Label each 24-h period by what it covers. 00 UTC runs: periods are calendar days (UTC), so use
+    # the day itself (00 UTC 24 Dec -> 00 UTC 25 Dec is "Thu 24 Dec"). 12 UTC runs: periods straddle
+    # two days, so show the span ("24-25 Dec"). Never label by the end time: that shifts days by one.
+    if base.hour == 0:
+        days = [st.strftime("%a %d %b") for st in starts]
+        day_note = "Each day is a calendar day, 00-24 UTC."
+    else:
+        days = [f"{st:%d}–{en:%d %b}" if st.month == en.month else f"{st:%d %b}–{en:%d %b}"
+                for st, en in zip(starts, ends)]
+        day_note = f"Each column is the 24 hours from {base:%H} UTC on the first day to {base:%H} UTC on the second."
 
-    out = {"run": meta["run"], "window_end_times_utc": [e.strftime("%Y-%m-%dT%H:00Z") for e in ends],
+    out = {"run": meta["run"], "window_start_times_utc": [st.strftime("%Y-%m-%dT%H:00Z") for st in starts],
+           "window_end_times_utc": [e.strftime("%Y-%m-%dT%H:00Z") for e in ends],
+           "day_labels": days, "day_note": day_note,
            "members": {k: int(per[k]["snow"].shape[0]) for k in keys}, "points": {}, "uk": {},
            "attribution": "Data: (c) ECMWF, CC BY 4.0 - probabilities derived from IFS ENS / AIFS ENS open data (nearest gridpoint)"}
     for n, (i, j) in pts.items():
@@ -135,7 +148,7 @@ def main():
 
     # ---- Markdown table
     L = [f"# UK snow risk - run {meta['run']}", "",
-         "P(>=1 cm fresh snow in 24 h, %) - IFS / AIFS / combined; day = 24 h ending at the run hour (UTC)", "",
+         "P(>=1 cm fresh snow in 24 h, %) - IFS / AIFS / combined. " + day_note + " Lying snow and temperature are at the end of each period.", "",
          "| Place | " + " | ".join(days) + " |", "|---" * (len(days) + 1) + "|"]
     for n in pts:
         cells = []
@@ -157,7 +170,7 @@ def main():
         for (r, c), v in np.ndenumerate(M):
             ax.text(c, r, str(v) if v else "·", ha="center", va="center", fontsize=7.5,
                     color="white" if v >= 50 else "#333")
-        ax.set_xticks(range(len(days)), [d.split(" ", 1)[1] for d in days], rotation=90)
+        ax.set_xticks(range(len(days)), [d.split(" ", 1)[1] if base.hour == 0 else d for d in days], rotation=90)
         ax.set_yticks(range(len(pts)), list(pts))
         ax.set_title(f"{NAMES[k]} ({out['members'][k]} members)", fontweight="bold")
         ax.tick_params(length=0)
@@ -183,7 +196,9 @@ def main():
         ax.set_title(NAMES[k], fontweight="bold")
     sm = plt.cm.ScalarMappable(cmap=CMAP, norm=NORM)
     cb = fig.colorbar(sm, ax=axs, shrink=0.75, pad=0.02); cb.set_label("%")
-    fig.suptitle(f"Chance of ≥1 cm fresh snow on at least one day, {days[0]} – {days[-1]}",
+    period = (f"{days[0]} – {days[-1]}" if base.hour == 0
+              else f"{starts[0]:%d %b} {base:%H} UTC – {ends[-1]:%d %b} {base:%H} UTC")
+    fig.suptitle(f"Chance of ≥1 cm fresh snow on at least one day, {period}",
                  fontweight="bold", x=0.02, ha="left")
     fig.text(0.02, 0.01, credit, fontsize=6.5, color="#666")
     fig.savefig(os.path.join(a.outdir, "uk_map.png"), dpi=150, bbox_inches="tight")

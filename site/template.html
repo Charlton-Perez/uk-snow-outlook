@@ -43,7 +43,7 @@
 </header>
 <main>
   <h2>Chance of snow by place and day</h2>
-  <p class="note">Each day is the 24 hours ending at the run's base hour (UTC). Nearest 0.25° gridpoint (~25 km). Aviemore stands in for the Highlands.</p>
+  <p class="note"><span id="daynote">Each column is a 24-hour period.</span> Lying snow and temperature are at the end of each period. Nearest 0.25° gridpoint (~25 km). Aviemore stands in for the Highlands.</p>
   <div>
     <div class="toggle" role="group" aria-label="Model">
       <button data-model="combined" aria-pressed="true">Combined</button>
@@ -54,7 +54,7 @@
       <option value="p_snow_1cm">≥1 cm fresh snow (%)</option>
       <option value="p_snow_5cm">≥5 cm fresh snow (%)</option>
       <option value="p_lying">Lying snow (%)</option>
-      <option value="t2m_median_C">Median temperature at window end (°C)</option>
+      <option value="t2m_median_C">Median temperature at end of period (°C)</option>
     </select>
   </div>
   <div class="scroll"><table id="grid"></table></div>
@@ -72,7 +72,7 @@
 
   <section id="official-section">
     <h2>Official ECMWF chart: probability of snowfall</h2>
-    <p class="note">ECMWF's own IFS ENS product: probability of ≥1 mm water equivalent of snowfall in the previous 6 hours.</p>
+    <p class="note">ECMWF's own IFS ENS product: probability of ≥1 mm water equivalent of snowfall in a 6-hour period (times in UTC).</p>
     <div class="official"><input type="range" id="ostep" min="0" value="0" aria-label="Valid time"><span id="olabel"></span></div>
     <figure><img id="oimg" alt="Official ECMWF ensemble snowfall probability chart for north-west Europe"></figure>
   </section>
@@ -95,10 +95,12 @@ const OFFICIAL = /*{{OFFICIAL}}*/[];
 const LEVELS = [0,5,10,20,30,50,70,90,101];
 const COLS = ["#ffffff","#e3eaf6","#c3d1ec","#9fb1dd","#8a8ccb","#7a64b5","#62409a","#45206f"];
 let model = "combined", metric = "p_snow_1cm";
-const days = DATA.window_end_times_utc.map(t => {
-  const d = new Date(t);
+// Labels come from analyse.py (day_labels): the day each period covers, never the end time.
+const days = DATA.day_labels || DATA.window_end_times_utc.map(t => {
+  const d = new Date(new Date(t).getTime() - 864e5);  // older summaries: label by period start
   return d.toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", timeZone:"UTC"});
 });
+if (DATA.day_note) document.getElementById("daynote").textContent = DATA.day_note;
 if (!DATA.points[Object.keys(DATA.points)[0]].combined) { model = "ifs"; }
 function colour(v) {
   if (metric === "t2m_median_C") {
@@ -142,7 +144,7 @@ document.querySelectorAll(".toggle button").forEach(b => b.addEventListener("cli
 document.getElementById("metric").addEventListener("change", e => { metric = e.target.value; render(); });
 if (OFFICIAL.length) {
   const s = document.getElementById("ostep"); s.max = OFFICIAL.length - 1;
-  const show = i => { document.getElementById("oimg").src = OFFICIAL[i].src; document.getElementById("olabel").textContent = "Valid " + OFFICIAL[i].valid; };
+  const show = i => { document.getElementById("oimg").src = OFFICIAL[i].src; document.getElementById("olabel").textContent = "Snowfall " + OFFICIAL[i].valid; };
   s.addEventListener("input", e => show(+e.target.value)); show(0);
 } else { document.getElementById("official-section").hidden = true; }
 headline(); render();

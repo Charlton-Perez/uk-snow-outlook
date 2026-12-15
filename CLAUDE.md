@@ -38,6 +38,8 @@ Needs Python ≥3.10 and uv (`brew install uv` or `curl -LsSf https://astral.sh/
   converts from the GRIB `units` key — keep it that way. A hard-coded ×1000 made AIFS 10× too snowy.
 - IFS downloads must use `--stream enfo` (the default stream is HRES `oper`, a single forecast).
 - Use 00/12 UTC runs only: IFS ENS 06/18z stop at 144 h.
+- Day labels: a 24-h period is labelled by the day it covers (00z runs) or as a span (12z runs),
+  never by its end time. Labelling by end time put Christmas Eve under "Fri 25 Dec".
 - Big multi-step downloads from data.ecmwf.int can be cut off; fetch.py goes step by step with retries.
 - Style: cold blues and purples (#45206f → #e3eaf6), white background, plain and uncluttered.
 
