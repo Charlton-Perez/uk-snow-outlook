@@ -49,3 +49,24 @@ Needs Python ≥3.10 and uv (`brew install uv` or `curl -LsSf https://astral.sh/
   gridded export — extend analyse.py to write a compact UK grid JSON).
 - Add an interactive map layer with the `ecmwf-opencharts-wms` skill's `webmap.py`.
 - Add white-Christmas framing in December (P(snow on 25 Dec) by place, any lying snow).
+
+## Link to the white-Christmas research project
+
+This site is public outreach for the research project at
+`~/Library/CloudStorage/OneDrive-UniversityofReading/science/white_christmas` (its `CLAUDE.md` is
+the science brief). Keep the two separate: no research code, station data or paper figures here.
+When the site uses Christmas framing, follow that project's outreach conventions:
+
+- Christmas window on the site = the **press window, 18 Dec – 1 Jan ("Christmas fortnight")**.
+  The paper's 29-day window is not used here; never mix the two in one output.
+- Normals and reference lines: WMO 1991–2020.
+- Never use "Little Ice Age" framing. Describe measured cold directly.
+- Press graphics in University of Reading style use the `reading-infographics` skill (user-level).
+
+## Skills
+
+The three skills in `.claude/skills/` load automatically when Claude Code starts in this folder.
+`uk-snow-risk` here is the master copy (it finds `ecmwf-open-data` as a sibling folder). The ECMWF
+skills are also installed as user plugins; if ECMWF updates them, re-copy the plugin's `skills/<name>`
+folder over `.claude/skills/<name>` and commit. `ecmwf-cds-ads` (ERA5) is available as a user
+plugin if past-weather context is needed; it needs a CDS key, which must never be committed.

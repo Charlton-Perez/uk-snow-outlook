@@ -44,4 +44,4 @@ started in this repo:
 Forecast data: © ECMWF, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The
 probabilities on the site are derived from ECMWF Open Data and are not an official ECMWF
 product. The ECMWF skills in `.claude/skills/ecmwf-*` are © ECMWF under the Apache License 2.0
-(see their `LICENSE` files). Choose a licence for the rest of this repo before making it public.
+(see their `LICENSE` files). The rest of this repo is under the MIT licence (`LICENSE`).
