@@ -26,7 +26,7 @@ Run scripts from the working directory (paths relative to this skill); write out
 Give fetch a timeout of 10 minutes; analyse takes ~1 min.
 
 **fetch.py** picks the latest complete 00/12 UTC run (IFS ENS 06/18z stop at 144 h), downloads
-`sf` (snowfall), `2t`, and lying-snow fields (IFS `sd`, AIFS `fscov`) at daily steps for both
+`sf` (snowfall), `2t`, and lying-snow fields (IFS `sd` + `rsn`, AIFS `fscov`) at daily steps for both
 models, one step at a time with retries, plus the IFS land-sea mask. Size: ~45 MB per model per
 day of window (full 15 days, both models ≈ 1.3 GB, ~10–15 min). Narrow the window with
 `--from/--to` when the question is about specific days. `--models ifs` or `aifs-ens` for one.
@@ -68,8 +68,11 @@ Keep the attribution line the script prints with each image.
   00z and 12z runs alike: fetch.py takes steps at 00 UTC (12, 36, … for a 12z run). Label a day by
   the day it covers, never by its end time (00 UTC 24 Dec → 00 UTC 25 Dec is Christmas Eve).
 - 1 mm w.e. ≈ 1 cm of fresh snow (density varies 0.5–2 cm per mm).
-- Lying snow is not like-for-like: IFS `sd` ≥ 1 mm w.e. vs AIFS `fscov` (snow-cover fraction)
-  ≥ 0.5. AIFS tends to show more lying snow on high ground; say so rather than pooling blindly.
+- Lying snow = snow cover ≥ 50% of the grid box in both models. IFS Open Data has no cover field, so
+  cover is derived as ERA5 does: min(1, depth / 0.1 m), depth = `sd` (kg m⁻²) / `rsn` (kg m⁻³), i.e.
+  ≥ 5 cm depth. AIFS ENS v2 `fscov` is a learned output; its model card does not say which snow-cover
+  field it was trained against (ERA5 1979–2022, operational analyses 2018–2024), so the definitions
+  match in intent but this is not verified. Differences between panels are still model differences.
 - 2 m temperature is a snapshot at the window end (midday for a 12z run), not a daily max/min.
 - Points use the nearest 0.25° gridpoint (~25 km): hills, coasts and showers are smoothed.
   Aviemore stands in for the Cairngorms/Highlands. "UK land" uses IFS lsm ≥ 0.5 in a box

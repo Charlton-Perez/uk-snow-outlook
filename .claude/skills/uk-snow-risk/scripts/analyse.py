@@ -9,7 +9,8 @@
 
 Daily windows are calendar days (00-24 UTC) for 00z and 12z runs; fetch.py puts steps at 00 UTC.
   fresh snow  : 24-h snowfall >= 1 mm water equivalent (~1 cm of snow); also >= 5 mm (~5 cm)
-  lying snow  : IFS sd >= 1 mm w.e. (~1 cm);  AIFS fscov (snow cover fraction) >= 0.5
+  lying snow  : snow cover >= 50% of the grid box. AIFS: fscov. IFS: no cover field, so derived
+                as in ERA5: min(1, depth / 0.1 m), depth = sd / rsn (snow >= 5 cm deep)
   combined    : both ensembles pooled (100 members, equal weight)
 Point values use the nearest 0.25 deg gridpoint. UK area = land points (IFS lsm >= 0.5).
 Writes summary.json, summary.md, city_probabilities.png, uk_map.png, uk_map_lying.png, uk_daily.png.
@@ -99,7 +100,16 @@ def main():
         lyv = np.stack([[d[(lyp, b, n)] for b in steps[1:]] for n in mem])
         if lyp == "fscov" and np.nanmax(lyv) > 1.5:
             lyv = lyv / 100.0  # percent -> fraction
-        lying = lyv * to_mm(units["sd"]) >= 1 if lyp == "sd" else lyv >= 0.5
+        if lyp == "sd":
+            # IFS publishes no snow cover: derive it as ERA5 does, cover = min(1, depth / 0.1 m),
+            # with depth (m) = water equivalent (kg m-2) / the model's own snow density (kg m-3)
+            if not any(k[0] == "rsn" for k in d):
+                raise SystemExit("IFS snow density (rsn) missing: re-run fetch.py")
+            rho = np.stack([[d[("rsn", b, n)] for b in steps[1:]] for n in mem])
+            swe = lyv * to_mm(units["sd"])
+            depth = np.where(rho > 0, swe / np.where(rho > 0, rho, 1.0), 0.0)
+            lyv = np.minimum(1.0, depth / 0.1)
+        lying = lyv >= 0.5
         t2 = np.stack([[d[("2t", b, n)] - (273.15 if "k" == units["2t"].lower()[:1] else 0) for b in steps[1:]] for n in mem])
         per[m] = {"snow": snow, "lying": lying, "t2": t2, "steps": steps}
         del d
@@ -202,8 +212,8 @@ def main():
 
     uk_map(lambda k: per[k]["snow"] >= 1, "Chance of ≥1 cm fresh snow on at least one day", "", "uk_map.png")
     uk_map(lambda k: per[k]["lying"], "Chance of lying snow on at least one day",
-           "Lying snow checked at 00 UTC at the end of each day. IFS ENS: snow depth ≥1 mm water equivalent; "
-           "AIFS ENS: snow cover ≥50%. The two models define it differently.", "uk_map_lying.png")
+           "Lying snow = snow covering ≥50% of the grid box, checked at 00 UTC at the end of each day. AIFS ENS: model snow cover. "
+           "IFS ENS: cover derived from snow depth and density as in ERA5 (≥50% cover means ≥5 cm depth).", "uk_map_lying.png")
 
     # ---- 3. UK land fraction with snow, by day
     fig, ax = plt.subplots(figsize=(8, 3.6))

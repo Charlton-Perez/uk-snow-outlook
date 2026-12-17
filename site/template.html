@@ -63,7 +63,7 @@
   <h2>Where the chance is</h2>
   <p class="note">Chance of at least 1 cm of fresh snow on one or more days in the window.</p>
   <figure><img src="img/uk_map.png" alt="Maps of the UK showing the chance of at least 1 cm of snow on at least one day, for IFS ENS, AIFS ENS and both combined"></figure>
-  <p class="note">Chance of snow lying on the ground on at least one day, checked at midnight (00 UTC) at the end of each day. The models define lying snow differently: IFS ENS uses snow depth (≥1 mm water equivalent), AIFS ENS uses snow cover (≥50% of the grid box).</p>
+  <p class="note">Chance of snow lying on the ground on at least one day, checked at midnight (00 UTC) at the end of each day. Lying snow means snow covering at least half of the grid box. AIFS ENS gives snow cover directly; for IFS ENS it is worked out from snow depth and density in the same way as ECMWF's ERA5 reanalysis (half cover needs about 5 cm of snow).</p>
   <figure><img src="img/uk_map_lying.png" alt="Maps of the UK showing the chance of lying snow on at least one day, for IFS ENS, AIFS ENS and both combined"></figure>
 
   <h2>How the chance changes through the period</h2>
@@ -79,7 +79,7 @@
   <h2>How to read this</h2>
   <ul class="caveats">
     <li>1 mm of water equivalent is roughly 1 cm of fresh snow; real depth varies with temperature and density.</li>
-    <li>Lying snow is not measured the same way: IFS uses snow depth (≥1 mm water equivalent), AIFS uses snow-cover fraction (≥50%).</li>
+    <li>Lying snow means snow covering at least half of the grid box in both models. For IFS this is worked out from snow depth and density; AIFS predicts snow cover directly.</li>
     <li>Gridpoints smooth out hills, coasts and showers, so local risk on high ground is usually higher than shown.</li>
     <li>"Combined" pools all 100 members with equal weight. It is a simple blend, not a calibrated forecast.</li>
     <li>For warnings, use the Met Office. These are model probabilities, not official forecasts.</li>
