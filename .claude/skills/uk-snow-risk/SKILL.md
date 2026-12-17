@@ -36,6 +36,7 @@ day of window (full 15 days, both models ≈ 1.3 GB, ~10–15 min). Narrow the w
 - `summary.json` — also ≥5 cm, lying snow, median 2 m temperature, any-day probability, UK land share
 - `city_probabilities.png` — three-panel grid (IFS, AIFS, combined) of daily probabilities
 - `uk_map.png` — P(≥1 cm on at least one day in window), three panels
+- `uk_map_lying.png` — P(lying snow at 00 UTC on at least one day in window), three panels
 - `uk_daily.png` — ensemble-mean share of UK land with ≥1 cm per day, by model
 
 Default places: London, Reading, Exeter, Cardiff, Birmingham, Manchester, Leeds, Newcastle,

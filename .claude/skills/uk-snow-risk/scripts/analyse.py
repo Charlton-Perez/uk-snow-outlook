@@ -12,7 +12,7 @@ Daily windows are calendar days (00-24 UTC) for 00z and 12z runs; fetch.py puts 
   lying snow  : IFS sd >= 1 mm w.e. (~1 cm);  AIFS fscov (snow cover fraction) >= 0.5
   combined    : both ensembles pooled (100 members, equal weight)
 Point values use the nearest 0.25 deg gridpoint. UK area = land points (IFS lsm >= 0.5).
-Writes summary.json, summary.md, city_probabilities.png, uk_map.png, uk_daily.png.
+Writes summary.json, summary.md, city_probabilities.png, uk_map.png, uk_map_lying.png, uk_daily.png.
 Data: (c) ECMWF, CC BY 4.0. Probabilities are derived here, not an official ECMWF product.
 """
 import argparse, datetime as dt, json, os
@@ -133,6 +133,7 @@ def main():
                 "p_snow_5cm": [round(float(x) * 100) for x in (s >= 5).mean(0)],
                 "p_lying": [round(float(x) * 100) for x in ly.mean(0)],
                 "p_snow_any_day": round(float((s >= 1).any(1).mean()) * 100),
+                "p_lying_any_day": round(float(ly.any(1).mean()) * 100),
                 "t2m_median_C": [round(float(x), 1) for x in np.median(t, 0)]}
     for k in keys:
         s = per[k]["snow"] >= 1
@@ -177,26 +178,32 @@ def main():
     fig.savefig(os.path.join(a.outdir, "city_probabilities.png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # ---- 2. UK map: chance of >=1 cm on at least one day in the window
-    fig, axs = plt.subplots(1, len(keys), figsize=(3.6 * len(keys) + 1, 5.6))
-    axs = np.atleast_1d(axs)
-    for ax, k in zip(axs, keys):
-        P = (per[k]["snow"] >= 1).any(1).mean(0) * 100
-        ax.pcolormesh(lon, lat, P, cmap=CMAP, norm=NORM, shading="nearest")
-        ax.contour(lon, lat, lsm.astype(float), levels=[0.5], colors="#333", linewidths=0.6)
-        for n, (i, j) in pts.items():
-            ax.plot(lon[i, j], lat[i, j], "o", ms=2.5, color="#111")
-        ax.set_aspect(1 / np.cos(np.radians(55)))
-        ax.set_xticks([]); ax.set_yticks([])
-        ax.set_title(NAMES[k], fontweight="bold")
-    sm = plt.cm.ScalarMappable(cmap=CMAP, norm=NORM)
-    cb = fig.colorbar(sm, ax=axs, shrink=0.75, pad=0.02); cb.set_label("%")
+    # ---- 2. UK maps: chance of (a) >=1 cm fresh snow and (b) lying snow, on at least one day
     period = f"{days[0]} – {days[-1]}"
-    fig.suptitle(f"Chance of ≥1 cm fresh snow on at least one day, {period}",
-                 fontweight="bold", x=0.02, ha="left")
-    fig.text(0.02, 0.01, credit, fontsize=6.5, color="#666")
-    fig.savefig(os.path.join(a.outdir, "uk_map.png"), dpi=150, bbox_inches="tight")
-    plt.close(fig)
+
+    def uk_map(var, title, note, fname):
+        fig, axs = plt.subplots(1, len(keys), figsize=(3.6 * len(keys) + 1, 5.6))
+        axs = np.atleast_1d(axs)
+        for ax, k in zip(axs, keys):
+            P = var(k).any(1).mean(0) * 100  # share of members with the event on >=1 day
+            ax.pcolormesh(lon, lat, P, cmap=CMAP, norm=NORM, shading="nearest")
+            ax.contour(lon, lat, lsm.astype(float), levels=[0.5], colors="#333", linewidths=0.6)
+            for n, (i, j) in pts.items():
+                ax.plot(lon[i, j], lat[i, j], "o", ms=2.5, color="#111")
+            ax.set_aspect(1 / np.cos(np.radians(55)))
+            ax.set_xticks([]); ax.set_yticks([])
+            ax.set_title(NAMES[k], fontweight="bold")
+        sm = plt.cm.ScalarMappable(cmap=CMAP, norm=NORM)
+        cb = fig.colorbar(sm, ax=axs, shrink=0.75, pad=0.02); cb.set_label("%")
+        fig.suptitle(f"{title}, {period}", fontweight="bold", x=0.02, ha="left")
+        fig.text(0.02, 0.01, (note + "\n" if note else "") + credit, fontsize=6.5, color="#666")
+        fig.savefig(os.path.join(a.outdir, fname), dpi=150, bbox_inches="tight")
+        plt.close(fig)
+
+    uk_map(lambda k: per[k]["snow"] >= 1, "Chance of ≥1 cm fresh snow on at least one day", "", "uk_map.png")
+    uk_map(lambda k: per[k]["lying"], "Chance of lying snow on at least one day",
+           "Lying snow checked at 00 UTC at the end of each day. IFS ENS: snow depth ≥1 mm water equivalent; "
+           "AIFS ENS: snow cover ≥50%. The two models define it differently.", "uk_map_lying.png")
 
     # ---- 3. UK land fraction with snow, by day
     fig, ax = plt.subplots(figsize=(8, 3.6))
