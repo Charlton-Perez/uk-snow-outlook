@@ -59,7 +59,7 @@ def main():
         def get_chart(step):
             fn = f"official_snow_{step:03d}.png"
             err = ""
-            for attempt in range(4):  # OpenCharts refuses bursts of requests: back off and retry
+            for attempt in range(6):  # OpenCharts answers bursts with HTTP 429: back off and retry
                 try:
                     p = subprocess.run([sys.executable, OPENCHARTS, "get", "medium-ens-snow",
                                         "--base-time", base.strftime("%Y-%m-%dT%H:00:00Z"), "--step", str(step),
@@ -72,7 +72,7 @@ def main():
                     err = err[0]
                 except subprocess.TimeoutExpired:
                     err = "timed out"
-                time.sleep(5 * (attempt + 1))
+                time.sleep((30 if "429" in err else 5) * (attempt + 1))  # 429: wait 30, 60, 90 s ...
             else:  # charts are a bonus; never fail the build for them
                 print(f"official chart step {step} failed: {err}", file=sys.stderr)
                 return None
@@ -82,7 +82,7 @@ def main():
             return {"step": step, "valid": span, "src": f"img/{fn}"}
 
         print("+ official ECMWF charts, steps 6-360 every 6 h", flush=True)
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        with ThreadPoolExecutor(max_workers=2) as pool:
             official = [c for c in pool.map(get_chart, range(6, 361, 6)) if c]
         print(f"  {len(official)} of 60 official charts saved", flush=True)
 
