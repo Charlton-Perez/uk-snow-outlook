@@ -32,7 +32,11 @@
   figure { margin: 0 0 8px; }
   figure img { max-width: 100%; height: auto; border: 1px solid var(--rule); }
   .official { display:flex; gap: 12px; align-items:center; margin: 8px 0; flex-wrap: wrap; }
-  .official input { width: min(420px, 100%); }
+  .official button { font: inherit; font-size: 1rem; min-width: 44px; height: 36px; border:1px solid var(--rule); background:#fff; border-radius:6px; cursor:pointer; }
+  .official button:hover { background:#f3f5fa; }
+  .official button:disabled { opacity:.45; cursor:default; }
+  .official #olabel { font-weight:600; }
+  .official #ocount, .official #oload { color: var(--muted); font-size:.85rem; }
   footer { color: var(--muted); font-size: .85rem; border-top:1px solid var(--rule); margin-top: 48px; padding-top: 16px; padding-bottom: 40px; }
   ul.caveats { padding-left: 18px; color: var(--muted); font-size: .92rem; }
   .legend { display:flex; gap:0; align-items:center; font-size:.8rem; color:var(--muted); margin: 6px 0 0; }
@@ -73,7 +77,7 @@
   <section id="official-section">
     <h2>Official ECMWF chart: probability of snowfall</h2>
     <p class="note">ECMWF's own IFS ENS product: probability of ≥1 mm water equivalent of snowfall in a 6-hour period (times in UTC).</p>
-    <div class="official"><input type="range" id="ostep" min="0" value="0" aria-label="Valid time"><span id="olabel"></span></div>
+    <div class="official"><button id="oprev" aria-label="Back 6 hours" title="Back 6 hours">◀◀</button><button id="oplay" aria-label="Play" title="Play">▶</button><button id="onext" aria-label="Forward 6 hours" title="Forward 6 hours">▶▶</button><span id="olabel" aria-live="polite"></span><span id="ocount"></span><span id="oload"></span></div>
     <figure><img id="oimg" alt="Official ECMWF ensemble snowfall probability chart for north-west Europe"></figure>
   </section>
 
@@ -143,9 +147,22 @@ document.querySelectorAll(".toggle button").forEach(b => b.addEventListener("cli
 }));
 document.getElementById("metric").addEventListener("change", e => { metric = e.target.value; render(); });
 if (OFFICIAL.length) {
-  const s = document.getElementById("ostep"); s.max = OFFICIAL.length - 1;
-  const show = i => { document.getElementById("oimg").src = OFFICIAL[i].src; document.getElementById("olabel").textContent = "Snowfall " + OFFICIAL[i].valid; };
-  s.addEventListener("input", e => show(+e.target.value)); show(0);
+  const $ = id => document.getElementById(id), n = OFFICIAL.length;
+  // Preload every chart so stepping and playing are smooth (~65 KB each)
+  let loaded = 0;
+  const imgs = OFFICIAL.map(c => { const im = new Image(); im.onload = im.onerror = () => {
+    loaded++; $("oload").textContent = loaded < n ? `Loading charts ${loaded}/${n}…` : ""; }; im.src = c.src; return im; });
+  let i = 0, timer = null;
+  const show = j => { i = (j + n) % n; $("oimg").src = OFFICIAL[i].src;
+    $("olabel").textContent = "Snowfall " + OFFICIAL[i].valid; $("ocount").textContent = `${i + 1} / ${n}`; };
+  const stop = () => { clearInterval(timer); timer = null; $("oplay").textContent = "▶"; $("oplay").setAttribute("aria-label", "Play"); $("oplay").title = "Play"; };
+  const play = () => { timer = setInterval(() => show(i + 1), 700); $("oplay").textContent = "❚❚"; $("oplay").setAttribute("aria-label", "Pause"); $("oplay").title = "Pause"; };
+  $("oplay").onclick = () => timer ? stop() : play();
+  $("oprev").onclick = () => { stop(); show(i - 1); };
+  $("onext").onclick = () => { stop(); show(i + 1); };
+  document.querySelector(".official").addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") { stop(); show(i - 1); } else if (e.key === "ArrowRight") { stop(); show(i + 1); } });
+  show(0);
 } else { document.getElementById("official-section").hidden = true; }
 headline(); render();
 </script>

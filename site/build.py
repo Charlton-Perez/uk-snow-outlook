@@ -6,7 +6,7 @@
   python3 site/build.py --skip-fetch --run-dir runs/latest   # rebuild page from existing data
 
 Steps: (1) uk-snow-risk fetch.py  (2) uk-snow-risk analyse.py (via uv)
-       (3) official ECMWF ENS snow charts per day (ecmwf-opencharts-wms)  (4) render public/.
+       (3) official ECMWF ENS snow charts, 6-hourly, shrunk to WebP (ecmwf-opencharts-wms)  (4) render public/.
 Needs Python 3.10+ and uv. Data: (c) ECMWF, CC BY 4.0.
 """
 import argparse, datetime as dt, html, json, os, shutil, subprocess, sys, time
@@ -85,6 +85,11 @@ def main():
         with ThreadPoolExecutor(max_workers=2) as pool:
             official = [c for c in pool.map(get_chart, range(6, 361, 6)) if c]
         print(f"  {len(official)} of 60 official charts saved", flush=True)
+        if official:  # ~880 KB PNG -> ~65 KB WebP each, so the page can preload the whole run
+            sh(["uv", "run", "-q", os.path.join(ROOT, "site", "shrink_charts.py")]
+               + [os.path.join(a.out, c["src"]) for c in official])
+            for c in official:
+                c["src"] = c["src"][:-4] + ".webp"
 
     tpl = open(os.path.join(ROOT, "site", "template.html"), encoding="utf-8").read()
     page = (tpl.replace("{{RUN}}", html.escape(base.strftime("%H UTC %a %d %b %Y")))
