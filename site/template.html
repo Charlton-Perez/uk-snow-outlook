@@ -19,7 +19,11 @@
   .toggle button { font: inherit; border:0; background:#fff; padding:6px 14px; cursor:pointer; color:var(--muted); }
   .toggle button[aria-pressed="true"] { background: var(--accent); color:#fff; }
   .metric { margin-left: 12px; font: inherit; padding: 5px 8px; border:1px solid var(--rule); border-radius:8px; }
-  .scroll { overflow-x:auto; }
+  .scroll { overflow:auto; max-height: min(75vh, 900px); border:1px solid var(--rule); }
+  /* place names stay put when scrolling sideways; day headings stay put when scrolling down */
+  #grid thead th { position:sticky; top:0; z-index:2; background:#fff; box-shadow: inset 0 -1px 0 var(--rule); }
+  #grid td.place { position:sticky; left:0; z-index:1; background:#fff; box-shadow: inset -1px 0 0 var(--rule); }
+  #grid thead th:first-child { left:0; z-index:3; }
   table { border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
   th, td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--rule); }
   th { font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -124,7 +128,7 @@ function render() {
 }
 function headline() {
   const pts = DATA.points, k = pts[Object.keys(pts)[0]].combined ? "combined" : Object.keys(pts[Object.keys(pts)[0]])[0];
-  const lowland = ["London","Reading","Exeter","Cardiff","Birmingham"].filter(p => pts[p]);
+  const lowland = ["Plymouth","Exeter","Southampton","Brighton","Bristol","Reading","London","Cardiff","Swansea","Cambridge","Norwich","Birmingham"].filter(p => pts[p]);
   const lowMax = Math.max(0, ...lowland.map(p => Math.max(...pts[p][k].p_snow_1cm)));
   let best = null;
   for (const [p, m] of Object.entries(pts)) { const v = Math.max(...m[k].p_snow_1cm); if (!best || v > best[1]) best = [p, v]; }
