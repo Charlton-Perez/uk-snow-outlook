@@ -38,8 +38,12 @@ day of window (full 15 days, both models ≈ 1.3 GB, ~10–15 min). Narrow the w
 - `uk_map.png` — P(≥1 cm on at least one day in window), three panels
 - `uk_daily.png` — ensemble-mean share of UK land with ≥1 cm per day, by model
 
-Default places: London, Reading, Exeter, Cardiff, Birmingham, Manchester, Leeds, Newcastle,
-Belfast, Glasgow, Edinburgh, Aberdeen, Aviemore (Highlands proxy). Override with `--points`.
+Default places (30, roughly south to north): Plymouth, Exeter, Southampton, Brighton, Bristol,
+Reading, London, Cardiff, Swansea, Cambridge, Norwich, Birmingham, Nottingham, Lincoln, Sheffield,
+Manchester, Liverpool, Leeds, Hull, York, Newcastle, Carlisle, Belfast, Derry/Londonderry, Glasgow,
+Edinburgh, Dundee, Aberdeen, Inverness, Aviemore (Highlands proxy). Each uses its nearest LAND
+gridpoint (lsm ≥ 0.5): Plymouth, Brighton, Swansea, Edinburgh and Aberdeen would otherwise get a
+mostly-sea point. Override with `--points`.
 
 ## Official ECMWF charts
 

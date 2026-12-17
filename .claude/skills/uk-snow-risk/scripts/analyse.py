@@ -10,7 +10,7 @@
 Daily windows are calendar days (00-24 UTC) for 00z and 12z runs; fetch.py puts steps at 00 UTC.
   fresh snow  : 24-h snowfall >= 1 mm water equivalent (~1 cm of snow); also >= 5 mm (~5 cm)
   combined    : both ensembles pooled (100 members, equal weight)
-Point values use the nearest 0.25 deg gridpoint. UK area = land points (IFS lsm >= 0.5).
+Point values use the nearest 0.25 deg land gridpoint. UK area = land points (IFS lsm >= 0.5).
 Writes summary.json, summary.md, city_probabilities.png, uk_map.png, uk_daily.png.
 Data: (c) ECMWF, CC BY 4.0. Probabilities are derived here, not an official ECMWF product.
 """
@@ -23,10 +23,14 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import BoundaryNorm, ListedColormap
 
 BOX = (49.5, 61.0, -11.0, 2.5)  # lat0, lat1, lon0, lon1
-POINTS = ("London:51.51:-0.13;Reading:51.45:-0.97;Exeter:50.72:-3.53;Cardiff:51.48:-3.18;"
-          "Birmingham:52.48:-1.90;Manchester:53.48:-2.24;Leeds:53.80:-1.55;Newcastle:54.98:-1.61;"
-          "Belfast:54.60:-5.93;Glasgow:55.86:-4.25;Edinburgh:55.95:-3.19;Aberdeen:57.15:-2.09;"
-          "Aviemore:57.19:-3.83")
+# Roughly south to north, grouped by region
+POINTS = ("Plymouth:50.37:-4.14;Exeter:50.72:-3.53;Southampton:50.91:-1.40;Brighton:50.82:-0.14;"
+          "Bristol:51.45:-2.59;Reading:51.45:-0.97;London:51.51:-0.13;Cardiff:51.48:-3.18;Swansea:51.62:-3.94;"
+          "Cambridge:52.21:0.12;Norwich:52.63:1.30;Birmingham:52.48:-1.90;Nottingham:52.95:-1.15;"
+          "Lincoln:53.23:-0.54;Sheffield:53.38:-1.47;Manchester:53.48:-2.24;Liverpool:53.41:-2.98;"
+          "Leeds:53.80:-1.55;Hull:53.74:-0.33;York:53.96:-1.08;Newcastle:54.98:-1.61;Carlisle:54.89:-2.93;"
+          "Belfast:54.60:-5.93;Derry/Londonderry:55.00:-7.32;Glasgow:55.86:-4.25;Edinburgh:55.95:-3.19;"
+          "Dundee:56.46:-2.97;Aberdeen:57.15:-2.09;Inverness:57.48:-4.22;Aviemore:57.19:-3.83")
 NAMES = {"ifs": "IFS ENS", "aifs-ens": "AIFS ENS", "combined": "Combined"}
 # Cold blue-purple sequential scale for probabilities (%)
 LEVELS = [0, 5, 10, 20, 30, 50, 70, 90, 100]
@@ -85,6 +89,7 @@ def main():
     for p in a.points.split(";"):
         n, la, lo = p.split(":")
         d = (lat - float(la)) ** 2 + ((lon - float(lo)) * np.cos(np.radians(float(la)))) ** 2
+        d = np.where(lsm, d, np.inf)  # nearest LAND gridpoint: coastal towns otherwise get a sea point
         pts[n] = np.unravel_index(np.argmin(d), d.shape)
 
     per = {}  # model -> dict of arrays [member, day, y, x]
