@@ -13,6 +13,7 @@
   h1 { font-size: 1.9rem; margin: 0 0 4px; letter-spacing: -0.01em; }
   .sub { color: var(--muted); margin: 0; }
   .headline { font-size: 1.15rem; font-weight: 600; margin: 24px 0 8px; padding-left: 12px; border-left: 4px solid var(--accent); }
+  .regions { margin: 0 0 16px; padding-left: 32px; line-height: 1.6; }
   h2 { font-size: 1.15rem; margin: 40px 0 6px; }
   .note { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
   .toggle { display:inline-flex; border:1px solid var(--rule); border-radius:8px; overflow:hidden; margin: 8px 0 14px; }
@@ -48,6 +49,7 @@
   <h1>UK snow outlook</h1>
   <p class="sub">ECMWF ensembles: IFS ENS (physics, 50 members) and AIFS ENS (machine learning, 50 members) · run {{RUN}}</p>
   <p class="headline" id="headline"></p>
+  <ul class="regions" id="regions"></ul>
 </header>
 <main>
   <h2>Chance of snow by place and day</h2>
@@ -131,14 +133,28 @@ function render() {
     : COLS.map((c,i) => `<span style="background:${c};border:1px solid #dfe4ee" title="${LEVELS[i]}–${Math.min(100, LEVELS[i+1])}%"></span>`).join("") + "&nbsp; 0 → 100%";
 }
 function headline() {
-  const pts = DATA.points, k = pts[Object.keys(pts)[0]].combined ? "combined" : Object.keys(pts[Object.keys(pts)[0]])[0];
-  const lowland = ["Plymouth","Exeter","Southampton","Brighton","Bristol","Reading","London","Cardiff","Swansea","Cambridge","Norwich","Birmingham"].filter(p => pts[p]);
-  const lowMax = Math.max(0, ...lowland.map(p => Math.max(...pts[p][k].p_snow_1cm)));
+  const pts = DATA.points, first = pts[Object.keys(pts)[0]];
+  const k = first.combined ? "combined" : Object.keys(first)[0];
+  const REGIONS = [
+    ["Southern England and Wales", ["Plymouth","Exeter","Southampton","Brighton","Bristol","Reading","London","Cardiff","Swansea","Cambridge","Norwich"]],
+    ["Midlands", ["Birmingham","Nottingham","Lincoln"]],
+    ["Northern England", ["Sheffield","Manchester","Liverpool","Leeds","Hull","York","Newcastle","Carlisle"]],
+    ["Northern Ireland", ["Belfast","Derry/Londonderry"]],
+    ["Scottish cities", ["Glasgow","Edinburgh","Dundee","Aberdeen","Inverness"]],
+    ["Scottish Highlands", ["Aviemore"]]];
+  const word = v => v < 10 ? "low chance" : v < 30 ? "some chance" : v < 50 ? "significant chance" : "high chance";
+  const max = p => Math.max(...pts[p][k].p_snow_1cm);
   let best = null;
-  for (const [p, m] of Object.entries(pts)) { const v = Math.max(...m[k].p_snow_1cm); if (!best || v > best[1]) best = [p, v]; }
-  const low = lowMax < 10 ? "Low snow risk for lowland southern Britain" : lowMax < 30 ? "Some snow risk for lowland southern Britain" : "Significant snow risk for lowland southern Britain";
-  document.getElementById("headline").textContent =
-    `${low} (daily chance up to ${lowMax}%). Highest daily chance: ${best[0]}, ${best[1]}% (${k === "combined" ? "both ensembles combined" : k}).`;
+  for (const p of Object.keys(pts)) { const v = max(p); if (!best || v > best[1]) best = [p, v]; }
+  const src = k === "combined" ? "both ensembles combined" : k;
+  document.getElementById("headline").textContent = `Highest daily chance of ≥1 cm: ${best[0]}, ${best[1]}% (${src}).`;
+  const rows = REGIONS.map(([name, ps]) => {
+    const have = ps.filter(p => pts[p]); if (!have.length) return "";
+    let top = have[0]; for (const p of have) if (max(p) > max(top)) top = p;
+    const v = max(top);
+    return `<li><b>${name}:</b> ${word(v)} (highest daily chance ${v}%${have.length > 1 && v > 0 ? `, at ${top}` : ""})</li>`;
+  }).join("");
+  document.getElementById("regions").innerHTML = rows;
 }
 document.querySelectorAll(".toggle button").forEach(b => b.addEventListener("click", () => {
   model = b.dataset.model;
