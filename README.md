@@ -5,7 +5,7 @@ Twice-daily UK snow-risk outlook for the next 15 days from ECMWF's ensembles: **
 GitHub Actions and is published with GitHub Pages.
 
 The site shows:
-- the daily chance of ≥1 cm or ≥5 cm of fresh snow, lying snow and temperature for 13 UK places,
+- the daily chance of ≥1 cm or ≥5 cm of fresh snow and temperature for 13 UK places,
   for IFS, AIFS or both combined
 - a UK map of the chance of snow on at least one day
 - the share of UK land expected to see snow, day by day, for each model

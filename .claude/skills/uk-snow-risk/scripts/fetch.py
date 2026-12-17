@@ -13,7 +13,7 @@ Writes <outdir>/<model>.grib2 (ifs = IFS ENS, aifs-ens = AIFS ENS), <outdir>/lsm
 """
 import argparse, datetime as dt, glob, json, os, subprocess, sys, time
 
-PARAMS = {"ifs": "sf,sd,rsn,2t", "aifs-ens": "sf,fscov,2t"}
+PARAMS = {"ifs": "sf,2t", "aifs-ens": "sf,2t"}
 
 
 def find_odcatalog(explicit):

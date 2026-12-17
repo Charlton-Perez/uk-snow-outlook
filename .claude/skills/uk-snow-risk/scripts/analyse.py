@@ -9,11 +9,9 @@
 
 Daily windows are calendar days (00-24 UTC) for 00z and 12z runs; fetch.py puts steps at 00 UTC.
   fresh snow  : 24-h snowfall >= 1 mm water equivalent (~1 cm of snow); also >= 5 mm (~5 cm)
-  lying snow  : snow cover >= 50% of the grid box. AIFS: fscov. IFS: no cover field, so derived
-                as in ERA5: min(1, depth / 0.1 m), depth = sd / rsn (snow >= 5 cm deep)
   combined    : both ensembles pooled (100 members, equal weight)
 Point values use the nearest 0.25 deg gridpoint. UK area = land points (IFS lsm >= 0.5).
-Writes summary.json, summary.md, city_probabilities.png, uk_map.png, uk_map_lying.png, uk_daily.png.
+Writes summary.json, summary.md, city_probabilities.png, uk_map.png, uk_daily.png.
 Data: (c) ECMWF, CC BY 4.0. Probabilities are derived here, not an official ECMWF product.
 """
 import argparse, datetime as dt, json, os
@@ -96,29 +94,15 @@ def main():
         steps = sorted({k[1] for k in d}); mem = sorted({k[2] for k in d})
         steps = [s for s in steps if all(("sf", s, n) in d for n in mem)]
         snow = np.stack([[(d[("sf", b, n)] - d[("sf", a_, n)]) * fac for a_, b in zip(steps[:-1], steps[1:])] for n in mem])
-        lyp = "sd" if m == "ifs" else "fscov"
-        lyv = np.stack([[d[(lyp, b, n)] for b in steps[1:]] for n in mem])
-        if lyp == "fscov" and np.nanmax(lyv) > 1.5:
-            lyv = lyv / 100.0  # percent -> fraction
-        if lyp == "sd":
-            # IFS publishes no snow cover: derive it as ERA5 does, cover = min(1, depth / 0.1 m),
-            # with depth (m) = water equivalent (kg m-2) / the model's own snow density (kg m-3)
-            if not any(k[0] == "rsn" for k in d):
-                raise SystemExit("IFS snow density (rsn) missing: re-run fetch.py")
-            rho = np.stack([[d[("rsn", b, n)] for b in steps[1:]] for n in mem])
-            swe = lyv * to_mm(units["sd"])
-            depth = np.where(rho > 0, swe / np.where(rho > 0, rho, 1.0), 0.0)
-            lyv = np.minimum(1.0, depth / 0.1)
-        lying = lyv >= 0.5
         t2 = np.stack([[d[("2t", b, n)] - (273.15 if "k" == units["2t"].lower()[:1] else 0) for b in steps[1:]] for n in mem])
-        per[m] = {"snow": snow, "lying": lying, "t2": t2, "steps": steps}
+        per[m] = {"snow": snow, "t2": t2, "steps": steps}
         del d
     steps = per[models[0]]["steps"]
     for m in models:
         if per[m]["steps"] != steps:
             raise SystemExit(f"Step mismatch between models: {[per[x]['steps'] for x in models]}")
     if len(models) > 1:
-        per["combined"] = {k: np.concatenate([per[m][k] for m in models]) for k in ("snow", "lying", "t2")}
+        per["combined"] = {k: np.concatenate([per[m][k] for m in models]) for k in ("snow", "t2")}
     keys = list(per)
     starts = [base + dt.timedelta(hours=s) for s in steps[:-1]]
     ends = [base + dt.timedelta(hours=s) for s in steps[1:]]
@@ -137,13 +121,11 @@ def main():
     for n, (i, j) in pts.items():
         out["points"][n] = {}
         for k in keys:
-            s, ly, t = per[k]["snow"][:, :, i, j], per[k]["lying"][:, :, i, j], per[k]["t2"][:, :, i, j]
+            s, t = per[k]["snow"][:, :, i, j], per[k]["t2"][:, :, i, j]
             out["points"][n][k] = {
                 "p_snow_1cm": [round(float(x) * 100) for x in (s >= 1).mean(0)],
                 "p_snow_5cm": [round(float(x) * 100) for x in (s >= 5).mean(0)],
-                "p_lying": [round(float(x) * 100) for x in ly.mean(0)],
                 "p_snow_any_day": round(float((s >= 1).any(1).mean()) * 100),
-                "p_lying_any_day": round(float(ly.any(1).mean()) * 100),
                 "t2m_median_C": [round(float(x), 1) for x in np.median(t, 0)]}
     for k in keys:
         s = per[k]["snow"] >= 1
@@ -154,7 +136,7 @@ def main():
 
     # ---- Markdown table
     L = [f"# UK snow risk - run {meta['run']}", "",
-         "P(>=1 cm fresh snow in 24 h, %) - IFS / AIFS / combined. " + day_note + " Lying snow and temperature are at the end of each period.", "",
+         "P(>=1 cm fresh snow in 24 h, %) - IFS / AIFS / combined. " + day_note + " Temperature is at the end of each period.", "",
          "| Place | " + " | ".join(days) + " |", "|---" * (len(days) + 1) + "|"]
     for n in pts:
         cells = []
@@ -188,7 +170,7 @@ def main():
     fig.savefig(os.path.join(a.outdir, "city_probabilities.png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # ---- 2. UK maps: chance of (a) >=1 cm fresh snow and (b) lying snow, on at least one day
+    # ---- 2. UK map: chance of >=1 cm fresh snow on at least one day
     period = f"{days[0]} – {days[-1]}"
 
     def uk_map(var, title, note, fname):
@@ -211,9 +193,6 @@ def main():
         plt.close(fig)
 
     uk_map(lambda k: per[k]["snow"] >= 1, "Chance of ≥1 cm fresh snow on at least one day", "", "uk_map.png")
-    uk_map(lambda k: per[k]["lying"], "Chance of lying snow on at least one day",
-           "Lying snow = snow covering ≥50% of the grid box, checked at 00 UTC at the end of each day. AIFS ENS: model snow cover. "
-           "IFS ENS: cover derived from snow depth and density as in ERA5 (≥50% cover means ≥5 cm depth).", "uk_map_lying.png")
 
     # ---- 3. UK land fraction with snow, by day
     fig, ax = plt.subplots(figsize=(8, 3.6))

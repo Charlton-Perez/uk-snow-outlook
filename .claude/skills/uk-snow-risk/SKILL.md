@@ -26,17 +26,16 @@ Run scripts from the working directory (paths relative to this skill); write out
 Give fetch a timeout of 10 minutes; analyse takes ~1 min.
 
 **fetch.py** picks the latest complete 00/12 UTC run (IFS ENS 06/18z stop at 144 h), downloads
-`sf` (snowfall), `2t`, and lying-snow fields (IFS `sd` + `rsn`, AIFS `fscov`) at daily steps for both
+`sf` (snowfall) and `2t` at daily steps for both
 models, one step at a time with retries, plus the IFS land-sea mask. Size: ~45 MB per model per
 day of window (full 15 days, both models ≈ 1.3 GB, ~10–15 min). Narrow the window with
 `--from/--to` when the question is about specific days. `--models ifs` or `aifs-ens` for one.
 
 **analyse.py** writes to `RUN`:
 - `summary.md` — table of P(≥1 cm fresh snow in 24 h) per place per day as IFS/AIFS/combined
-- `summary.json` — also ≥5 cm, lying snow, median 2 m temperature, any-day probability, UK land share
+- `summary.json` — also ≥5 cm, median 2 m temperature, any-day probability, UK land share
 - `city_probabilities.png` — three-panel grid (IFS, AIFS, combined) of daily probabilities
 - `uk_map.png` — P(≥1 cm on at least one day in window), three panels
-- `uk_map_lying.png` — P(lying snow at 00 UTC on at least one day in window), three panels
 - `uk_daily.png` — ensemble-mean share of UK land with ≥1 cm per day, by model
 
 Default places: London, Reading, Exeter, Cardiff, Birmingham, Manchester, Leeds, Newcastle,
@@ -60,7 +59,7 @@ Keep the attribution line the script prints with each image.
 
 ## Definitions and gotchas (learned the hard way)
 
-- **Units differ between models.** IFS `sf`/`sd` are in m of water equivalent; AIFS `sf` is
+- **Units differ between models.** IFS `sf` is in m of water equivalent; AIFS `sf` is
   kg m⁻² (= mm). analyse.py converts from the GRIB `units` key; never hard-code ×1000. The
   first attempt without this made AIFS look ~10× snowier.
 - `sf` is accumulated from step 0 in both models, so 24-h differences between daily steps give
@@ -68,11 +67,11 @@ Keep the attribution line the script prints with each image.
   00z and 12z runs alike: fetch.py takes steps at 00 UTC (12, 36, … for a 12z run). Label a day by
   the day it covers, never by its end time (00 UTC 24 Dec → 00 UTC 25 Dec is Christmas Eve).
 - 1 mm w.e. ≈ 1 cm of fresh snow (density varies 0.5–2 cm per mm).
-- Lying snow = snow cover ≥ 50% of the grid box in both models. IFS Open Data has no cover field, so
-  cover is derived as ERA5 does: min(1, depth / 0.1 m), depth = `sd` (kg m⁻²) / `rsn` (kg m⁻³), i.e.
-  ≥ 5 cm depth. AIFS ENS v2 `fscov` is a learned output; its model card does not say which snow-cover
-  field it was trained against (ERA5 1979–2022, operational analyses 2018–2024), so the definitions
-  match in intent but this is not verified. Differences between panels are still model differences.
+- **No lying snow (removed Dec 2026).** The models have no comparable field: IFS Open Data has
+  only `sd` (+ `rsn`), packed in ~3.9 mm w.e. steps; AIFS ENS v2 has `fscov`, a learned diagnostic
+  whose training target is undocumented. Deriving IFS cover as ERA5 does (min(1, depth / 0.1 m))
+  gave ~0.4% of UK land vs AIFS `fscov` ≥ 0.5 at 3.0%, while fresh snowfall agreed (13.8% vs 11.1%).
+  Compare snowfall only unless a like-for-like lying-snow field appears.
 - 2 m temperature is a snapshot at the window end (midday for a 12z run), not a daily max/min.
 - Points use the nearest 0.25° gridpoint (~25 km): hills, coasts and showers are smoothed.
   Aviemore stands in for the Cairngorms/Highlands. "UK land" uses IFS lsm ≥ 0.5 in a box

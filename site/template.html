@@ -43,7 +43,7 @@
 </header>
 <main>
   <h2>Chance of snow by place and day</h2>
-  <p class="note"><span id="daynote">Each column is a 24-hour period.</span> Lying snow and temperature are at the end of each period. Nearest 0.25° gridpoint (~25 km). Aviemore stands in for the Highlands.</p>
+  <p class="note"><span id="daynote">Each column is a 24-hour period.</span> Temperature is at the end of each period. Nearest 0.25° gridpoint (~25 km). Aviemore stands in for the Highlands.</p>
   <div>
     <div class="toggle" role="group" aria-label="Model">
       <button data-model="combined" aria-pressed="true">Combined</button>
@@ -53,7 +53,6 @@
     <select class="metric" id="metric" aria-label="Measure">
       <option value="p_snow_1cm">≥1 cm fresh snow (%)</option>
       <option value="p_snow_5cm">≥5 cm fresh snow (%)</option>
-      <option value="p_lying">Lying snow (%)</option>
       <option value="t2m_median_C">Median temperature at end of period (°C)</option>
     </select>
   </div>
@@ -63,8 +62,6 @@
   <h2>Where the chance is</h2>
   <p class="note">Chance of at least 1 cm of fresh snow on one or more days in the window.</p>
   <figure><img src="img/uk_map.png" alt="Maps of the UK showing the chance of at least 1 cm of snow on at least one day, for IFS ENS, AIFS ENS and both combined"></figure>
-  <p class="note">Chance of snow lying on the ground on at least one day, checked at midnight (00 UTC) at the end of each day. Lying snow means snow covering at least half of the grid box. AIFS ENS gives snow cover directly; for IFS ENS it is worked out from snow depth and density in the same way as ECMWF's ERA5 reanalysis (half cover needs about 5 cm of snow).</p>
-  <figure><img src="img/uk_map_lying.png" alt="Maps of the UK showing the chance of lying snow on at least one day, for IFS ENS, AIFS ENS and both combined"></figure>
 
   <h2>How the chance changes through the period</h2>
   <figure><img src="img/uk_daily.png" alt="Line chart of the ensemble-mean share of UK land with at least 1 cm of fresh snow per day, by model"></figure>
@@ -79,7 +76,7 @@
   <h2>How to read this</h2>
   <ul class="caveats">
     <li>1 mm of water equivalent is roughly 1 cm of fresh snow; real depth varies with temperature and density.</li>
-    <li>Lying snow means snow covering at least half of the grid box in both models. For IFS this is worked out from snow depth and density; AIFS predicts snow cover directly.</li>
+    <li>Only falling snow is shown. The two models describe snow on the ground in ways that can't be compared fairly, so lying snow is left out.</li>
     <li>Gridpoints smooth out hills, coasts and showers, so local risk on high ground is usually higher than shown.</li>
     <li>"Combined" pools all 100 members with equal weight. It is a simple blend, not a calibrated forecast.</li>
     <li>For warnings, use the Met Office. These are model probabilities, not official forecasts.</li>

@@ -46,7 +46,7 @@ def main():
     base = dt.datetime.strptime(summary["run"], "%Y-%m-%dT%H:00Z")
 
     os.makedirs(os.path.join(a.out, "img"), exist_ok=True)
-    for f in ("uk_map.png", "uk_map_lying.png", "uk_daily.png"):
+    for f in ("uk_map.png", "uk_daily.png"):
         shutil.copy(os.path.join(a.run_dir, f), os.path.join(a.out, "img", f))
     shutil.copy(os.path.join(a.run_dir, "summary.json"), os.path.join(a.out, "summary.json"))
 

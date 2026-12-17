@@ -34,11 +34,11 @@ Needs Python ≥3.10 and uv (`brew install uv` or `curl -LsSf https://astral.sh/
   and say so (`https://status.ecmwf.int`).
 - Attribution on every page and figure: `Data: © <year> ECMWF, CC BY 4.0` + say the
   probabilities are derived, not an official ECMWF product (except the official chart).
-- Units: IFS `sf`/`sd` are metres of water equivalent; AIFS `sf` is kg m⁻² (= mm). analyse.py
+- Units: IFS `sf` is metres of water equivalent; AIFS `sf` is kg m⁻² (= mm). analyse.py
   converts from the GRIB `units` key — keep it that way. A hard-coded ×1000 made AIFS 10× too snowy.
-- Lying snow is snow cover ≥50% of the grid box in both models. IFS Open Data has no cover field, so
-  it is derived from `sd` and `rsn` as ERA5 does (cover = min(1, depth / 0.1 m)). The AIFS-ENS v2 model
-  card does not say what `fscov` was trained against (checked 17 Dec 2026).
+- No lying snow on the site (removed 17 Dec 2026): IFS `sd` (Open Data, ~3.9 mm w.e. packing) and
+  AIFS `fscov` (learned, training target undocumented) could not be made comparable, although their
+  snowfall agrees. See the uk-snow-risk SKILL.md gotchas before adding it back.
 - IFS downloads must use `--stream enfo` (the default stream is HRES `oper`, a single forecast).
 - Use 00/12 UTC runs only: IFS ENS 06/18z stop at 144 h.
 - Days are whole calendar days (00–24 UTC) for 00z and 12z runs (12z uses steps 12, 36, …), labelled
@@ -53,7 +53,7 @@ Needs Python ≥3.10 and uv (`brew install uv` or `curl -LsSf https://astral.sh/
 - Add more places or a postcode/place search (nearest gridpoint from `summary.json` needs a
   gridded export — extend analyse.py to write a compact UK grid JSON).
 - Add an interactive map layer with the `ecmwf-opencharts-wms` skill's `webmap.py`.
-- Add white-Christmas framing in December (P(snow on 25 Dec) by place, any lying snow).
+- Add white-Christmas framing in December (P(snow on 25 Dec) by place).
 
 ## Link to the white-Christmas research project
 
