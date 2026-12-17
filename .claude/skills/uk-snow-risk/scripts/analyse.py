@@ -7,8 +7,7 @@
   uv run analyse.py --outdir snow_run                 # after fetch.py
   uv run analyse.py --outdir snow_run --points "Reading:51.45:-0.97;Aviemore:57.2:-3.8"
 
-Daily windows run step-to-step (24 h between run-hour steps). 00 UTC runs give calendar days
-(00-24 UTC), labelled by that day; 12 UTC runs give 12-12 UTC periods, labelled as a span (24–25 Dec).
+Daily windows are calendar days (00-24 UTC) for 00z and 12z runs; fetch.py puts steps at 00 UTC.
   fresh snow  : 24-h snowfall >= 1 mm water equivalent (~1 cm of snow); also >= 5 mm (~5 cm)
   lying snow  : IFS sd >= 1 mm w.e. (~1 cm);  AIFS fscov (snow cover fraction) >= 0.5
   combined    : both ensembles pooled (100 members, equal weight)
@@ -113,16 +112,12 @@ def main():
     keys = list(per)
     starts = [base + dt.timedelta(hours=s) for s in steps[:-1]]
     ends = [base + dt.timedelta(hours=s) for s in steps[1:]]
-    # Label each 24-h period by what it covers. 00 UTC runs: periods are calendar days (UTC), so use
-    # the day itself (00 UTC 24 Dec -> 00 UTC 25 Dec is "Thu 24 Dec"). 12 UTC runs: periods straddle
-    # two days, so show the span ("24-25 Dec"). Never label by the end time: that shifts days by one.
-    if base.hour == 0:
-        days = [st.strftime("%a %d %b") for st in starts]
-        day_note = "Each day is a calendar day, 00-24 UTC."
-    else:
-        days = [f"{st:%d}–{en:%d %b}" if st.month == en.month else f"{st:%d %b}–{en:%d %b}"
-                for st, en in zip(starts, ends)]
-        day_note = f"Each column is the 24 hours from {base:%H} UTC on the first day to {base:%H} UTC on the second."
+    # fetch.py puts every step at 00 UTC, so each period is a calendar day (00-24 UTC) for 00z and
+    # 12z runs alike. Label it by that day; never by its end time, which shifts every day by one.
+    if any(st.hour for st in starts):
+        raise SystemExit("Daily steps must fall at 00 UTC (calendar days); re-run fetch.py.")
+    days = [st.strftime("%a %d %b") for st in starts]
+    day_note = "Each day is a calendar day, 00-24 UTC."
 
     out = {"run": meta["run"], "window_start_times_utc": [st.strftime("%Y-%m-%dT%H:00Z") for st in starts],
            "window_end_times_utc": [e.strftime("%Y-%m-%dT%H:00Z") for e in ends],
@@ -170,7 +165,7 @@ def main():
         for (r, c), v in np.ndenumerate(M):
             ax.text(c, r, str(v) if v else "·", ha="center", va="center", fontsize=7.5,
                     color="white" if v >= 50 else "#333")
-        ax.set_xticks(range(len(days)), [d.split(" ", 1)[1] if base.hour == 0 else d for d in days], rotation=90)
+        ax.set_xticks(range(len(days)), [d.split(" ", 1)[1] for d in days], rotation=90)
         ax.set_yticks(range(len(pts)), list(pts))
         ax.set_title(f"{NAMES[k]} ({out['members'][k]} members)", fontweight="bold")
         ax.tick_params(length=0)
@@ -196,8 +191,7 @@ def main():
         ax.set_title(NAMES[k], fontweight="bold")
     sm = plt.cm.ScalarMappable(cmap=CMAP, norm=NORM)
     cb = fig.colorbar(sm, ax=axs, shrink=0.75, pad=0.02); cb.set_label("%")
-    period = (f"{days[0]} – {days[-1]}" if base.hour == 0
-              else f"{starts[0]:%d %b} {base:%H} UTC – {ends[-1]:%d %b} {base:%H} UTC")
+    period = f"{days[0]} – {days[-1]}"
     fig.suptitle(f"Chance of ≥1 cm fresh snow on at least one day, {period}",
                  fontweight="bold", x=0.02, ha="left")
     fig.text(0.02, 0.01, credit, fontsize=6.5, color="#666")

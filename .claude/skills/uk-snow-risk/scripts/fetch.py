@@ -63,18 +63,23 @@ def main():
     if base.hour not in (0, 12):
         sys.exit("Use a 00 or 12 UTC run: IFS ENS 06/18z runs stop at 144 h.")
 
-    # Daily steps (24 h apart) bracketing the requested days; sf is accumulated from step 0,
-    # so 24-h differences between these steps give exact daily snowfall.
-    d0 = dt.datetime.strptime(a.vfrom, "%Y-%m-%d") if a.vfrom else base + dt.timedelta(hours=24)
-    d1 = dt.datetime.strptime(a.vto, "%Y-%m-%d") + dt.timedelta(days=1) if a.vto else base + dt.timedelta(hours=360)
-    s0 = max(0, int((d0 - base).total_seconds() // 3600))
-    s0 = (s0 // 24) * 24
-    s1 = min(360, -(-int((d1 - base).total_seconds() // 3600) // 24) * 24)
+    # Daily steps (24 h apart) at 00 UTC, so every period is a whole calendar day (00-24 UTC) for both
+    # 00z and 12z runs (12z: steps 12, 36, ...). sf is accumulated from step 0, so 24-h differences
+    # between these steps give exact daily snowfall.
+    off = (24 - base.hour) % 24                        # first step that falls at 00 UTC
+    midnight = lambda d: dt.datetime(d.year, d.month, d.day)
+    hrs = lambda t: int((t - base).total_seconds() // 3600)
+    d0 = dt.datetime.strptime(a.vfrom, "%Y-%m-%d") if a.vfrom else midnight(base) + dt.timedelta(days=1)
+    d1 = (dt.datetime.strptime(a.vto, "%Y-%m-%d") + dt.timedelta(days=1) if a.vto
+          else midnight(base + dt.timedelta(hours=360)))
+    s0 = max(hrs(d0), off)
+    s1 = min(hrs(d1), 360)
+    s1 -= (s1 - off) % 24                              # last 00 UTC step within 360 h
     steps = list(range(s0, s1 + 1, 24))
     if len(steps) < 2:
         sys.exit(f"Window gives fewer than two daily steps within 0-360 h of run {base:%Y-%m-%d %HZ}.")
     date, hh = base.strftime("%Y%m%d"), str(base.hour)
-    print(f"Run {base:%Y-%m-%d %HZ}; steps {steps[0]}-{steps[-1]} every 24 h; models {a.models}")
+    print(f"Run {base:%Y-%m-%d %HZ}; steps {steps[0]}-{steps[-1]} every 24 h (00 UTC); models {a.models}")
 
     for model in a.models.split(","):
         parts = []

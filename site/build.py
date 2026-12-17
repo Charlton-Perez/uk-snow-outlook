@@ -9,7 +9,7 @@ Steps: (1) uk-snow-risk fetch.py  (2) uk-snow-risk analyse.py (via uv)
        (3) official ECMWF ENS snow charts per day (ecmwf-opencharts-wms)  (4) render public/.
 Needs Python 3.10+ and uv. Data: (c) ECMWF, CC BY 4.0.
 """
-import argparse, datetime as dt, html, json, os, shutil, subprocess, sys
+import argparse, datetime as dt, html, json, os, shutil, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(ROOT, ".claude", "skills")
@@ -50,23 +50,41 @@ def main():
         shutil.copy(os.path.join(a.run_dir, f), os.path.join(a.out, "img", f))
     shutil.copy(os.path.join(a.run_dir, "summary.json"), os.path.join(a.out, "summary.json"))
 
-    # Official ECMWF ENS 6-h snowfall probability chart at each window end (IFS ENS only)
+    # Official ECMWF ENS 6-h snowfall probability charts for the whole run: every 6 h, 6-360 h
+    # (independent of --from/--to). Downloaded in parallel; a failed chart is skipped, not fatal.
     official = []
     if not a.no_official:
-        for step in meta["steps"][1:]:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def get_chart(step):
             fn = f"official_snow_{step:03d}.png"
-            try:
-                sh([sys.executable, OPENCHARTS, "get", "medium-ens-snow",
-                    "--base-time", base.strftime("%Y-%m-%dT%H:00:00Z"), "--step", str(step),
-                    "--projection", "opencharts_north_west_europe", "-o", os.path.join(a.out, "img", fn)],
-                   timeout=180)
-                end = base + dt.timedelta(hours=step); start = end - dt.timedelta(hours=6)
-                # Chart shows the 6 h ending at `end`; label the hours it covers, on the day they fall in
-                span = f"{start:%H}:00–{'24' if end.hour == 0 else f'{end:%H}'}:00 UTC {start:%a %d %b}"
-                official.append({"step": step, "valid": span,
-                                 "src": f"img/{fn}"})
-            except Exception as e:  # charts are a bonus; never fail the build for them
-                print(f"official chart step {step} failed: {e}", file=sys.stderr)
+            err = ""
+            for attempt in range(4):  # OpenCharts refuses bursts of requests: back off and retry
+                try:
+                    p = subprocess.run([sys.executable, OPENCHARTS, "get", "medium-ens-snow",
+                                        "--base-time", base.strftime("%Y-%m-%dT%H:00:00Z"), "--step", str(step),
+                                        "--projection", "opencharts_north_west_europe",
+                                        "-o", os.path.join(a.out, "img", fn)],
+                                       timeout=180, capture_output=True, text=True)
+                    if p.returncode == 0:
+                        break
+                    err = (p.stderr or p.stdout).strip().splitlines()[-1:] or ["exit %d" % p.returncode]
+                    err = err[0]
+                except subprocess.TimeoutExpired:
+                    err = "timed out"
+                time.sleep(5 * (attempt + 1))
+            else:  # charts are a bonus; never fail the build for them
+                print(f"official chart step {step} failed: {err}", file=sys.stderr)
+                return None
+            end = base + dt.timedelta(hours=step); start = end - dt.timedelta(hours=6)
+            # Chart shows the 6 h ending at `end`; label the hours it covers, on the day they fall in
+            span = f"{start:%H}:00–{'24' if end.hour == 0 else f'{end:%H}'}:00 UTC {start:%a %d %b}"
+            return {"step": step, "valid": span, "src": f"img/{fn}"}
+
+        print("+ official ECMWF charts, steps 6-360 every 6 h", flush=True)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            official = [c for c in pool.map(get_chart, range(6, 361, 6)) if c]
+        print(f"  {len(official)} of 60 official charts saved", flush=True)
 
     tpl = open(os.path.join(ROOT, "site", "template.html"), encoding="utf-8").read()
     page = (tpl.replace("{{RUN}}", html.escape(base.strftime("%H UTC %a %d %b %Y")))
